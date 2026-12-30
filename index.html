@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ahmad &amp; Sajda — Wedding Invitation</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Firebase App, Firestore & Auth SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-cream: #FAF5EC;
+      --bg-card: #FFFDF9;
+      --text-brown: #5B4636;
+      --text-muted: #8A7360;
+      --gold: #B08D57;
+      --gold-light: #D5BA8A;
+      --wax-red: #7B1620;
+      --rose-soft: #D7A1A4;
+      --border-soft: rgba(176, 141, 87, 0.28);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: #EFE8DC;
+      color: var(--text-brown);
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 460px;
+      background-color: var(--bg-cream);
+      min-height: 100vh;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(60, 40, 25, 0.15);
+      overflow-x: hidden;
+    }
+
+    /* ================= ENVELOPE INTRO ================= */
+    #envelope-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background-color: var(--bg-cream);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #envelope-overlay.opened { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    .envelope-card {
+      position: relative;
+      width: min(88vw, 370px);
+      height: min(58vw, 245px);
+      background: linear-gradient(145deg, #FCF9F2 0%, #F2EAE0 100%);
+      border-radius: 8px;
+      box-shadow: 0 18px 45px rgba(70, 50, 35, 0.18), inset 0 0 0 1px rgba(176, 141, 87, 0.2);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #envelope-overlay.opening .envelope-card { transform: scale(1.06); }
+
+    .envelope-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(-45deg, rgba(176, 141, 87, 0.04) 0px, rgba(176, 141, 87, 0.04) 2px, transparent 2px, transparent 7px);
+      pointer-events: none;
+    }
+
+    .envelope-flap {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 55%;
+      background: linear-gradient(180deg, #FDFBF7 0%, #EFE5D8 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08);
+      transform-origin: top center;
+      transition: transform 0.7s ease;
+      z-index: 2;
+    }
+
+    #envelope-overlay.opening .envelope-flap { transform: rotateX(160deg); }
+
+    .wax-seal-btn {
+      position: relative;
+      z-index: 5;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.35s ease, opacity 0.4s ease;
+      animation: sealPulse 2.4s infinite ease-in-out;
+    }
+
+    #envelope-overlay.opening .wax-seal-btn { transform: scale(1.15) translateY(-18px); opacity: 0; }
+    @keyframes sealPulse {
+      0%, 100% { filter: drop-shadow(0 8px 14px rgba(95, 14, 22, 0.35)); }
+      50% { filter: drop-shadow(0 12px 20px rgba(123, 22, 32, 0.52)); }
+    }
+
+    .tap-prompt {
+      margin-top: 28px;
+      font-family: 'Montserrat', sans-serif;
+      font-size: 11px;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      animation: fadeBlink 2s infinite;
+    }
+    @keyframes fadeBlink { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    /* ================= MUSIC TOGGLE ================= */
+    .music-btn {
+      position: fixed;
+      top: 14px;
+      right: calc(50% - min(230px, 50vw) + 14px);
+      z-index: 1000;
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 253, 249, 0.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(176, 141, 87, 0.45);
+      color: var(--text-brown);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .music-btn.visible { opacity: 1; }
+    .music-btn.playing { animation: musicRing 2s infinite ease-out; }
+    @keyframes musicRing {
+      0% { box-shadow: 0 0 0 0 rgba(176, 141, 87, 0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(176, 141, 87, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(176, 141, 87, 0); }
+    }
+    .music-btn.muted::after {
+      content: ""; position: absolute; width: 22px; height: 1.5px;
+      background: var(--wax-red); transform: rotate(-45deg);
+    }
+
+    /* ================= IMAGE SECTIONS ================= */
+    .img-section {
+      position: relative;
+      width: 100%;
+      line-height: 0;
+    }
+
+    .img-section img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .blend-bottom::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 24px;
+      background: linear-gradient(to bottom, transparent, var(--bg-cream));
+      pointer-events: none;
+    }
+    .blend-top::before {
+      content: ""; position: absolute; left: 0; right: 0; top: 0; height: 22px;
+      background: linear-gradient(to top, transparent, var(--bg-cream));
+      pointer-events: none; z-index: 2;
+    }
+
+    .scroll-indicator {
+      position: absolute;
+      bottom: 2.2%; left: 50%; transform: translateX(-50%);
+      text-align: center; line-height: 1.2;
+      color: var(--text-muted);
+      font-family: 'Montserrat', sans-serif;
+      font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+      animation: bounceDown 2s infinite; cursor: pointer;
+    }
+    @keyframes bounceDown { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 5px); } }
+
+    /* ================= AUTO-REVEAL & FLOATING 4-CARD DATE SECTION ================= */
+    .date-stage-section {
+      padding: 26px 20px 30px;
+      background: var(--bg-cream);
+      text-align: center;
+    }
+
+    .date-stage-box {
+      background: linear-gradient(160deg, #EFE3D2 0%, #E7D6C0 100%);
+      border: 1px solid rgba(176, 141, 87, 0.4);
+      border-radius: 20px;
+      padding: 22px 14px 22px;
+      box-shadow: inset 0 2px 10px rgba(91, 70, 54, 0.06), 0 10px 26px rgba(91, 70, 54, 0.08);
+    }
+
+    .date-stage-kicker {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      color: var(--text-brown);
+      margin-bottom: 5px;
+    }
+
+    .date-cards-sub {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--wax-red);
+      margin-bottom: 16px;
+      letter-spacing: 0.6px;
+    }
+
+    .date-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      perspective: 900px;
+    }
+
+    .date-card {
+      height: 94px;
+      border-radius: 12px;
+      background: linear-gradient(160deg, #8B1B26 0%, #580C14 100%);
+      border: 1.5px solid #DFC597;
+      color: #FFF9EE;
+      box-shadow: 0 8px 18px rgba(88, 12, 20, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 4px;
+      position: relative;
+      overflow: hidden;
+      opacity: 0;
+      transform: perspective(700px) rotateY(-85deg) scale(0.92);
+      will-change: transform, opacity;
+    }
+
+    .date-card::after {
+      content: "";
+      position: absolute;
+      inset: -40% -60%;
+      background: linear-gradient(115deg, transparent 38%, rgba(255, 240, 205, 0.2) 50%, transparent 62%);
+      transform: translateX(-100%);
+      pointer-events: none;
+    }
+
+    .date-stage-section.in-view .date-card {
+      animation:
+        cardReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+        cardFloat 4.6s ease-in-out infinite;
+    }
+
+    .date-stage-section.in-view .date-card:nth-child(1) { animation-delay: 0.10s, 0.85s; }
+    .date-stage-section.in-view .date-card:nth-child(2) { animation-delay: 0.32s, 1.75s; }
+    .date-stage-section.in-view .date-card:nth-child(3) { animation-delay: 0.54s, 2.65s; }
+    .date-stage-section.in-view .date-card:nth-child(4) { animation-delay: 0.76s, 3.55s; }
+
+    .date-stage-section.in-view .date-card::after {
+      animation: cardSheen 5.5s ease-in-out infinite;
+    }
+    .date-stage-section.in-view .date-card:nth-child(2)::after { animation-delay: 0.9s; }
+    .date-stage-section.in-view .date-card:nth-child(3)::after { animation-delay: 1.8s; }
+    .date-stage-section.in-view .date-card:nth-child(4)::after { animation-delay: 2.7s; }
+
+    @keyframes cardReveal {
+      0% {
+        opacity: 0;
+        transform: perspective(700px) rotateY(-85deg) translateY(14px) scale(0.9);
+      }
+      100% {
+        opacity: 1;
+        transform: perspective(700px) rotateY(0deg) translateY(0px) scale(1);
+      }
+    }
+
+    @keyframes cardFloat {
+      0%, 100% {
+        transform: perspective(700px) translateY(0px) rotateX(0deg) rotateZ(0deg);
+        box-shadow: 0 8px 18px rgba(88, 12, 20, 0.28);
+      }
+      30% {
+        transform: perspective(700px) translateY(-5px) rotateX(4deg) rotateZ(-1.4deg);
+        box-shadow: 0 14px 24px rgba(88, 12, 20, 0.36);
+      }
+      65% {
+        transform: perspective(700px) translateY(-2px) rotateX(-3deg) rotateZ(1.4deg);
+        box-shadow: 0 10px 20px rgba(88, 12, 20, 0.31);
+      }
+    }
+
+    @keyframes cardSheen {
+      0%, 55% { transform: translateX(-100%); }
+      85%, 100% { transform: translateX(100%); }
+    }
+
+    .card-top-tag {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 7.5px;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: rgba(234, 210, 169, 0.78);
+      margin-bottom: 5px;
+    }
+
+    .card-val-main {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 25px;
+      font-weight: 700;
+      line-height: 1;
+      color: #FFFDF8;
+    }
+
+    .card-val-sub {
+      font-family: 'Montserrat', sans-serif;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #EAD2A9;
+      margin-top: 5px;
+    }
+
+    /* ================= BUTTON OVERLAY INSIDE IMAGE 3 BOTTOM SPACE ================= */
+    .location-btn-overlay {
+      position: absolute;
+      bottom: 4.8%;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      width: 85%;
+      text-align: center;
+      line-height: 1;
+    }
+
+    /* ================= CONTENT BLOCKS ================= */
+    .section-block { padding: 28px 26px 42px; text-align: center; background-color: var(--bg-cream); position: relative; }
+    .fade-up { opacity: 0; transform: translateY(24px); transition: opacity 0.8s ease, transform 0.8s ease; }
+    .fade-up.in-view { opacity: 1; transform: translateY(0); }
+
+    .section-kicker { font-family: 'Montserrat', sans-serif; font-size: 10px; letter-spacing: 3.5px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 24px; }
+
+    .countdown-grid { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 4px; }
+    .cd-item { min-width: 58px; }
+    .cd-num { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 500; color: var(--text-brown); line-height: 1; }
+    .cd-label { font-family: 'Montserrat', sans-serif; font-size: 8px; letter-spacing: 2px; color: var(--text-muted); margin-top: 6px; }
+    .cd-colon { font-size: 20px; color: var(--gold); margin-top: -14px; }
+
+    .timeline { position: relative; max-width: 310px; margin: 26px auto 10px; padding: 8px 0; }
+    .timeline::before {
+      content: ""; position: absolute; left: 50%; top: 14px; bottom: 14px; width: 1px;
+      background: linear-gradient(to bottom, transparent, var(--gold-light), var(--gold-light), transparent);
+      transform: translateX(-50%);
+    }
+    .tl-row { display: grid; grid-template-columns: 1fr 28px 1fr; align-items: center; margin-bottom: 26px; position: relative; }
+    .tl-row:last-child { margin-bottom: 0; }
+    .tl-time { text-align: right; padding-right: 14px; font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 1px; color: var(--text-brown); font-weight: 500; }
+    .tl-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--bg-cream); border: 1.5px solid var(--rose-soft); margin: 0 auto; display: flex; align-items: center; justify-content: center; z-index: 2; }
+    .tl-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--wax-red); opacity: 0.75; }
+    .tl-event { text-align: left; padding-left: 14px; font-family: 'Cormorant Garamond', serif; font-size: 18px; font-style: italic; color: var(--text-brown); }
+
+    .btn-gold {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(135deg, #B5925B 0%, #96723E 100%);
+      color: #FFFDF9; text-decoration: none;
+      font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 600;
+      letter-spacing: 2px; text-transform: uppercase;
+      padding: 13px 28px; border-radius: 999px; border: none; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(150, 114, 62, 0.34);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(150, 114, 62, 0.42); }
+    .btn-gold:disabled { opacity: 0.65; cursor: not-allowed; }
+
+    .script-heading { font-family: 'Alex Brush', cursive; font-size: 38px; color: var(--text-brown); font-weight: 400; margin-bottom: 6px; }
+
+    .floral-divider { width: 100%; max-width: 320px; margin: 4px auto 22px; opacity: 0.9; }
+
+    /* ================= WISHES & PHOTOS ================= */
+    .wishes-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 12px 30px rgba(91, 70, 54, 0.06);
+      text-align: left;
+      margin-top: 16px;
+      font-family: 'Montserrat', sans-serif;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--text-brown); margin-bottom: 6px; }
+    .form-input, .form-textarea {
+      width: 100%; background: #FAF6EE; border: 1px solid rgba(176, 141, 87, 0.35);
+      border-radius: 10px; padding: 11px 14px; font-family: 'Montserrat', sans-serif; font-size: 13px; color: var(--text-brown); outline: none;
+    }
+    .form-input:focus, .form-textarea:focus { border-color: var(--gold); }
+    .form-textarea { min-height: 90px; resize: vertical; }
+
+    .photo-upload-box { border: 1.5px dashed rgba(176, 141, 87, 0.5); border-radius: 12px; padding: 14px; text-align: center; background: #FCF9F3; cursor: pointer; }
+    .photo-preview-wrap { position: relative; display: inline-block; margin-top: 10px; }
+    .photo-preview-wrap img { max-height: 150px; border-radius: 10px; border: 1px solid var(--border-soft); }
+    .remove-photo-btn { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--wax-red); color: #fff; border: none; cursor: pointer; font-size: 13px; line-height: 1; }
+
+    .privacy-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .privacy-radio { display: none; }
+    .privacy-pill { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px; border-radius: 12px; border: 1px solid rgba(176, 141, 87, 0.35); background: #FAF6EE; cursor: pointer; text-align: center; transition: all 0.25s ease; font-size: 12px; font-weight: 600; }
+    .privacy-pill span.sub { font-size: 10px; font-weight: 400; color: var(--text-muted); margin-top: 3px; }
+    .privacy-radio:checked + .privacy-pill { background: #FDF2F3; border-color: var(--wax-red); color: var(--wax-red); }
+    .privacy-radio[value="public"]:checked + .privacy-pill { background: #F4EFE4; border-color: var(--gold); color: var(--text-brown); }
+
+    .wishes-wall { margin-top: 28px; display: flex; flex-direction: column; gap: 14px; font-family: 'Montserrat', sans-serif; }
+    .wish-item { background: var(--bg-card); border: 1px solid var(--border-soft); border-radius: 16px; padding: 16px 18px; text-align: left; box-shadow: 0 6px 18px rgba(80, 60, 40, 0.05); }
+    .wish-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .wish-author { font-weight: 600; font-size: 13.5px; color: var(--text-brown); }
+    .wish-date { font-size: 10.5px; color: var(--text-muted); }
+    .wish-text { font-size: 13px; line-height: 1.65; color: #4D3B2D; white-space: pre-wrap; }
+    .wish-photo { width: 100%; max-height: 280px; object-fit: cover; border-radius: 12px; margin-top: 12px; cursor: pointer; border: 1px solid var(--border-soft); }
+    .badge-private { display: inline-block; background: #F9E6E8; color: var(--wax-red); font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+
+    .footer-sign { padding: 24px 20px 44px; text-align: center; border-top: 1px solid var(--border-soft); }
+    .couple-names-footer { font-family: 'Alex Brush', cursive; font-size: 34px; color: var(--text-brown); margin: 4px 0 8px; }
+    .monogram-footer { font-family: 'Cormorant Garamond', serif; font-size: 18px; letter-spacing: 3px; color: var(--gold); font-style: italic; }
+    .admin-trigger { margin-top: 22px; background: none; border: 1px solid rgba(176, 141, 87, 0.3); color: var(--text-muted); padding: 7px 14px; border-radius: 999px; font-size: 10.5px; cursor: pointer; font-family: 'Montserrat', sans-serif; letter-spacing: 0.5px; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 5000; background: rgba(35, 22, 14, 0.65); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 18px; }
+    .modal-backdrop.active { display: flex; }
+    .modal-box { width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto; background: var(--bg-cream); border-radius: 20px; padding: 24px 20px; border: 1px solid var(--gold-light); position: relative; font-family: 'Montserrat', sans-serif; text-align: left; }
+    .modal-close { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border-soft); background: #fff; color: var(--text-brown); cursor: pointer; font-size: 16px; }
+    .tab-row { display: flex; gap: 6px; margin: 14px 0; }
+    .tab-btn { flex: 1; padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border-soft); background: #fff; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 500; cursor: pointer; color: var(--text-brown); }
+    .tab-btn.active { background: var(--text-brown); color: #fff; border-color: var(--text-brown); }
+
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--text-brown); color: #fff; padding: 10px 20px; border-radius: 999px; font-family: 'Montserrat', sans-serif; font-size: 12px; z-index: 9999; opacity: 0; pointer-events: none; transition: all 0.3s ease; text-align: center; max-width: 88vw; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #lightbox img { max-width: 92vw; max-height: 85vh; border-radius: 12px; }
+  </style>
+</head>
+<body>
+
+  <audio id="bg-music" loop preload="auto">
+    <source src="music.mp3" type="audio/mpeg" />
+  </audio>
+
+  <button id="music-toggle" class="music-btn" aria-label="Toggle Music" title="Play / Mute Music">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M9 18V5l12-2v13"></path>
+      <circle cx="6" cy="18" r="3"></circle>
+      <circle cx="18" cy="16" r="3"></circle>
+    </svg>
+  </button>
+
+  <!-- ================= ENVELOPE INTRO ================= -->
+  <div id="envelope-overlay">
+    <div class="envelope-card">
+      <div class="envelope-flap"></div>
+      <button id="open-seal-btn" class="wax-seal-btn" aria-label="Tap the seal to open">
+        <svg width="96" height="96" viewBox="0 0 120 120">
+          <defs>
+            <radialGradient id="waxGrad" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stop-color="#A62430"/>
+              <stop offset="55%" stop-color="#7B1620"/>
+              <stop offset="100%" stop-color="#4A0910"/>
+            </radialGradient>
+          </defs>
+          <path d="M60 6 C72 5, 83 10, 91 16 C100 22, 108 32, 111 44 C115 56, 114 70, 109 81 C103 93, 94 103, 82 109 C69 115, 53 115, 41 110 C28 105, 17 95, 11 82 C6 69, 6 53, 11 41 C16 28, 26 17, 39 11 C46 7, 53 6, 60 6 Z" fill="url(#waxGrad)"/>
+          <circle cx="60" cy="60" r="42" fill="none" stroke="#530B13" stroke-width="2.5" opacity="0.7"/>
+          <circle cx="60" cy="60" r="39" fill="none" stroke="#C14B56" stroke-width="1" opacity="0.45"/>
+          <circle cx="60" cy="60" r="34" fill="none" stroke="#4D0A11" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.75"/>
+          <text x="49" y="64" text-anchor="middle" fill="#D98B92" font-family="Cormorant Garamond, serif" font-size="34" font-style="italic" font-weight="600">A</text>
+          <text x="72" y="75" text-anchor="middle" fill="#C46B74" font-family="Cormorant Garamond, serif" font-size="32" font-style="italic" font-weight="600">S</text>
+        </svg>
+      </button>
+    </div>
+    <div class="tap-prompt">Tap the seal to open</div>
+  </div>
+
+  <!-- ================= MAIN PAGE ================= -->
+  <main class="app-shell">
+
+    <!-- 1. FIRST IMAGE (1.jpg) -->
+    <section class="img-section blend-bottom" id="sec-hero">
+      <img id="img-hero" src="1.jpg" alt="The Wedding of Ahmad & Sajda" />
+      <div class="scroll-indicator" onclick="document.getElementById('sec-date-cards').scrollIntoView({behavior:'smooth'})">
+        SCROLL<br>⌄
+      </div>
+    </section>
+
+    <!-- AUTO-REVEAL & FLOATING 4 DATE CARDS -->
+    <section id="sec-date-cards" class="date-stage-section fade-up">
+      <div class="date-stage-box">
+        <div class="date-stage-kicker">Save The Date</div>
+        <div class="date-cards-sub">Wednesday · 6 January 2027 · 7:00 PM ✨</div>
+
+        <div class="date-cards-grid">
+          <div class="date-card">
+            <span class="card-top-tag">TIME</span>
+            <span class="card-val-main">7:00</span>
+            <span class="card-val-sub">PM</span>
+          </div>
+
+          <div class="date-card">
+            <span class="card-top-tag">DAY</span>
+            <span class="card-val-main">6</span>
+            <span class="card-val-sub">WEDNESDAY</span>
+          </div>
+
+          <div class="date-card">
+            <span class="card-top-tag">MONTH</span>
+            <span class="card-val-main">JAN</span>
+            <span class="card-val-sub">JANUARY</span>
+          </div>
+
+          <div class="date-card">
+            <span class="card-top-tag">YEAR</span>
+            <span class="card-val-main">2027</span>
+            <span class="card-val-sub">SAVE DATE</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SECOND IMAGE (2.jpg) + COUNTDOWN -->
+    <section id="sec-verse" class="img-section blend-top blend-bottom">
+      <img id="img-verse" src="2.jpg" alt="Two Souls One Destiny" />
+    </section>
+
+    <section class="section-block fade-up" style="padding-top: 12px;">
+      <div class="countdown-grid">
+        <div class="cd-item"><div id="cd-days" class="cd-num">00</div><div class="cd-label">DAYS</div></div>
+        <div class="cd-colon">:</div>
+        <div class="cd-item"><div id="cd-hours" class="cd-num">00</div><div class="cd-label">HOURS</div></div>
+        <div class="cd-colon">:</div>
+        <div class="cd-item"><div id="cd-mins" class="cd-num">00</div><div class="cd-label">MINUTES</div></div>
+        <div class="cd-colon">:</div>
+        <div class="cd-item"><div id="cd-secs" class="cd-num">00</div><div class="cd-label">SECONDS</div></div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE OF EVENTS (UPDATED) -->
+    <section class="section-block fade-up">
+      <div class="section-kicker">The Schedule of Events</div>
+      <div class="timeline">
+        <div class="tl-row"><div class="tl-time">7:00 PM</div><div class="tl-dot"></div><div class="tl-event">Reception</div></div>
+        <div class="tl-row"><div class="tl-time">7:30 PM</div><div class="tl-dot"></div><div class="tl-event">Zaffa &amp; Entrance</div></div>
+        <div class="tl-row"><div class="tl-time">8:00 PM</div><div class="tl-dot"></div><div class="tl-event">Celebration</div></div>
+        <div class="tl-row"><div class="tl-time">9:00 PM</div><div class="tl-dot"></div><div class="tl-event">Dinner</div></div>
+        <div class="tl-row"><div class="tl-time">10:00 PM</div><div class="tl-dot"></div><div class="tl-event">Celebration</div></div>
+      </div>
+    </section>
+
+    <!-- 3. THIRD IMAGE (3.jpg) + OPEN IN MAPS BUTTON INSIDE BOTTOM EMPTY SPACE -->
+    <section class="img-section blend-top blend-bottom" id="sec-location">
+      <img id="img-location" src="3.jpg" alt="Location Solo Plaza Shebeen El-Kom Menofia" />
+      <div class="location-btn-overlay">
+        <a class="btn-gold" href="https://maps.app.goo.gl/6tKAoqL2PBueTwFj9" target="_blank" rel="noopener">
+          📍 OPEN IN MAPS
+        </a>
+      </div>
+    </section>
+
+    <!-- WISHES & MEMORIES (UNIFIED FORM + FIRESTORE) -->
+    <section class="section-block fade-up" id="sec-wishes" style="padding-top: 34px;">
+      <svg class="floral-divider" viewBox="0 0 320 44" fill="none">
+        <path d="M20 22 H125 M195 22 H300" stroke="#D5BA8A" stroke-width="1"/>
+        <circle cx="160" cy="22" r="8" fill="#E9BFC2"/>
+        <circle cx="160" cy="22" r="4" fill="#B08D57"/>
+        <ellipse cx="144" cy="22" rx="7" ry="4" fill="#B7C4B1"/>
+        <ellipse cx="176" cy="22" rx="7" ry="4" fill="#B7C4B1"/>
+      </svg>
+
+      <div class="section-kicker" style="margin-bottom: 8px;">Wishes &amp; Memories</div>
+      <h2 class="script-heading" style="font-size: 36px; margin-bottom: 6px;">Leave a Heartfelt Wish</h2>
+
+      <form id="wish-form" class="wishes-card">
+        <div class="form-group">
+          <label class="form-label" for="wish-name">Your Name</label>
+          <input class="form-input" id="wish-name" type="text" placeholder="Enter your name..." required />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="wish-message">Your Message</label>
+          <textarea class="form-textarea" id="wish-message" placeholder="Write your wishes for the bride &amp; groom..." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Attach a Memory Photo (Optional)</label>
+          <label class="photo-upload-box" style="display:block;">
+            <input type="file" id="wish-photo-input" accept="image/*" style="display:none;" />
+            <div style="font-size: 12px; font-weight: 500; color: var(--text-brown);">Tap here to choose a photo 📸</div>
+          </label>
+          <div id="wish-photo-preview-box" style="display:none; text-align:center;">
+            <div class="photo-preview-wrap">
+              <img id="wish-photo-preview" src="" alt="Preview" />
+              <button type="button" id="remove-wish-photo" class="remove-photo-btn">×</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Privacy Setting</label>
+          <div class="privacy-options">
+            <label>
+              <input class="privacy-radio" type="radio" name="wish-visibility" value="public" checked />
+              <div class="privacy-pill">Public<span class="sub">Visible on the wall</span></div>
+            </label>
+            <label>
+              <input class="privacy-radio" type="radio" name="wish-visibility" value="private" />
+              <div class="privacy-pill">Private<span class="sub">Only Ahmad &amp; Sajda</span></div>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" id="wish-submit-btn" class="btn-gold" style="width:100%;">Send Wish ✨</button>
+      </form>
+
+      <div style="margin-top: 34px;">
+        <div class="section-kicker" style="margin-bottom: 12px;">Public Wishes &amp; Memories Wall</div>
+        <div id="public-wishes-list" class="wishes-wall"></div>
+      </div>
+    </section>
+
+    <footer class="footer-sign">
+      <p style="font-style: italic; font-size: 17px; color: var(--text-muted);">Hope to see you there!</p>
+      <div class="couple-names-footer">Ahmad &amp; Sajda</div>
+    
+      <div>
+        <button id="open-admin-btn" class="admin-trigger">Couple's Corner (Private Wishes &amp; Photos)</button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- COUPLE'S CORNER MODAL (FIREBASE AUTH: elmansyy25@gmail.com) -->
+  <div id="admin-modal" class="modal-backdrop">
+    <div class="modal-box">
+      <button class="modal-close" data-close="admin-modal">×</button>
+      <h3 style="font-family:'Cormorant Garamond',serif; font-size: 24px; margin-bottom: 4px;">Couple's Corner</h3>
+      <div id="admin-login-view">
+        <p style="font-size: 12px; color: var(--text-muted); margin: 10px 0 14px;">Enter the Couple's Firebase password to view private wishes and photos:</p>
+        <input class="form-input" id="admin-pin-input" type="password" placeholder="Couple's Password" style="margin-bottom: 12px;" />
+        <button id="admin-login-submit" class="btn-gold" style="width:100%;">Unlock</button>
+      </div>
+      <div id="admin-dashboard-view" style="display:none;">
+        <div class="tab-row">
+          <button class="tab-btn active" data-tab="private">Private Only 🔒</button>
+          <button class="tab-btn" data-tab="all">All Wishes</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div id="admin-stats" style="font-size: 11.5px; color: var(--text-muted);"></div>
+          <button id="admin-logout-btn" style="background:none;border:none;color:var(--wax-red);font-size:11px;font-weight:600;cursor:pointer;">Logout</button>
+        </div>
+        <div id="admin-content-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="lightbox" class="modal-backdrop" onclick="this.classList.remove('active')"><img id="lightbox-img" src="" alt="" /></div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CONFIG = {
+      weddingDateISO: '2027-01-06T19:00:00+02:00',
+      coupleEmail: 'elmansyy25@gmail.com',
+      firebaseConfig: {
+        apiKey: "AIzaSyAieEPt9mf_G4GxIkTkYPA6-0S3T5PQHEc",
+        authDomain: "birthday-gift-2cae7.firebaseapp.com",
+        projectId: "birthday-gift-2cae7",
+        appId: "1:461962979689:web:db3f92b3da80d712a5b5f8"
+      }
+    };
+
+    /* ================= INIT FIREBASE ================= */
+    firebase.initializeApp(CONFIG.firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    /* ================= AUTO IMAGE EXTENSION CHECK ================= */
+    const IMAGE_CANDIDATES = {
+      hero: ['1.jpg', '1.png', '1.jpeg', 'images/1.jpg', 'images/1.png', 'images/hero.jpg', 'images/hero.png'],
+      verse: ['2.jpg', '2.png', '2.jpeg', 'images/2.jpg', 'images/2.png', 'images/verse.jpg', 'images/verse.png'],
+      location: ['3.jpg', '3.png', '3.jpeg', 'images/3.jpg', 'images/3.png', 'images/location.jpg', 'images/location.png']
+    };
+    function bindImageFallback(id, list) {
+      const img = document.getElementById(id);
+      let i = 0;
+      img.onerror = () => { i++; if (i < list.length) img.src = list[i]; };
+      img.src = list[0];
+    }
+    bindImageFallback('img-hero', IMAGE_CANDIDATES.hero);
+    bindImageFallback('img-verse', IMAGE_CANDIDATES.verse);
+    bindImageFallback('img-location', IMAGE_CANDIDATES.location);
+
+    /* ================= MUSIC ================= */
+    const bgMusic = document.getElementById('bg-music');
+    const musicToggle = document.getElementById('music-toggle');
+    let isPlaying = false, usingFallbackSynth = false;
+
+    const WeddingSynth = (() => {
+      let ctx = null, timer = null, step = 0, muted = false;
+      const notes = [349.23, 440.00, 523.25, 659.25, 523.25, 440.00, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 329.63, 392.00, 493.88, 587.33, 493.88, 392.00, 220.00, 329.63, 440.00, 523.25, 440.00, 329.63];
+      function playTone(freq) {
+        if (!ctx || muted) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator(), osc2 = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
+        osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 2, now);
+        filter.type = 'lowpass'; filter.frequency.setValueAtTime(1100, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+        osc.connect(filter); osc2.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc2.start(now); osc.stop(now + 1.5); osc2.stop(now + 1.5);
+      }
+      return {
+        start() {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!ctx) ctx = new AudioCtx();
+          if (ctx.state === 'suspended') ctx.resume();
+          muted = false;
+          if (timer) clearInterval(timer);
+          playTone(notes[step++ % notes.length]);
+          timer = setInterval(() => playTone(notes[step++ % notes.length]), 580);
+        },
+        pause() { muted = true; if (timer) { clearInterval(timer); timer = null; } },
+        resume() { this.start(); }
+      };
+    })();
+
+    function setMusicUI(playing) {
+      isPlaying = playing;
+      musicToggle.classList.toggle('muted', !playing);
+      musicToggle.classList.toggle('playing', playing);
+    }
+
+    async function startWeddingMusic() {
+      try { await bgMusic.play(); usingFallbackSynth = false; setMusicUI(true); }
+      catch { usingFallbackSynth = true; WeddingSynth.start(); setMusicUI(true); }
+    }
+
+    musicToggle.addEventListener('click', () => {
+      if (isPlaying) {
+        usingFallbackSynth ? WeddingSynth.pause() : bgMusic.pause();
+        setMusicUI(false);
+      } else {
+        usingFallbackSynth ? WeddingSynth.resume() : bgMusic.play().catch(() => { usingFallbackSynth = true; WeddingSynth.start(); });
+        setMusicUI(true);
+      }
+    });
+
+    /* ================= ENVELOPE ================= */
+    const envelopeOverlay = document.getElementById('envelope-overlay');
+    document.getElementById('open-seal-btn').addEventListener('click', () => {
+      envelopeOverlay.classList.add('opening');
+      startWeddingMusic();
+      setTimeout(() => { envelopeOverlay.classList.add('opened'); musicToggle.classList.add('visible'); }, 650);
+    });
+
+    /* ================= SCROLL & COUNTDOWN ================= */
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('in-view'); });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+    const targetTime = new Date(CONFIG.weddingDateISO).getTime();
+    function updateCountdown() {
+      const diff = Math.max(0, targetTime - Date.now());
+      document.getElementById('cd-days').textContent = String(Math.floor(diff / 86400000)).padStart(2, '0');
+      document.getElementById('cd-hours').textContent = String(Math.floor((diff / 3600000) % 24)).padStart(2, '0');
+      document.getElementById('cd-mins').textContent = String(Math.floor((diff / 60000) % 60)).padStart(2, '0');
+      document.getElementById('cd-secs').textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    /* ================= HELPERS & IMAGE COMPRESSION ================= */
+    function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3200); }
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    document.querySelectorAll('.modal-close').forEach(btn => btn.addEventListener('click', () => closeModal(btn.dataset.close)));
+    document.querySelectorAll('.modal-backdrop').forEach(b => b.addEventListener('click', e => { if (e.target === b && b.id !== 'lightbox') b.classList.remove('active'); }));
+    function openLightbox(src) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox').classList.add('active'); }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const draw = (maxW, q) => {
+              const scale = Math.min(1, maxW / img.width);
+              const canvas = document.createElement('canvas');
+              canvas.width = img.width * scale; canvas.height = img.height * scale;
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              return canvas.toDataURL('image/jpeg', q);
+            };
+            let out = draw(760, 0.7);
+            if (out.length > 750000) out = draw(560, 0.55);
+            resolve(out);
+          };
+          img.onerror = reject; img.src = e.target.result;
+        };
+        reader.onerror = reject; reader.readAsDataURL(file);
+      });
+    }
+
+    /* ================= FIRESTORE DATA LAYER ("wishes") ================= */
+    let currentCompressedPhoto = '';
+    const photoInput = document.getElementById('wish-photo-input');
+    const previewBox = document.getElementById('wish-photo-preview-box');
+    const previewImg = document.getElementById('wish-photo-preview');
+    photoInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      currentCompressedPhoto = await compressImage(file);
+      previewImg.src = currentCompressedPhoto; previewBox.style.display = 'block';
+    });
+    document.getElementById('remove-wish-photo').addEventListener('click', () => {
+      currentCompressedPhoto = ''; photoInput.value = ''; previewBox.style.display = 'none';
+    });
+
+    function escapeHTML(str) { return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    function listenPublicWall() {
+      const container = document.getElementById('public-wishes-list');
+      db.collection('wishes').where('visibility', '==', 'public').onSnapshot(
+        (snap) => {
+          const wishes = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+
+          if (!wishes.length) {
+            container.innerHTML = `<div style="font-size:12px; color:var(--text-muted); padding:16px;">Be the first to leave a public wish or memory for the couple 🤍</div>`;
+            return;
+          }
+          container.innerHTML = wishes.map(w => `
+            <div class="wish-item">
+              <div class="wish-header">
+                <span class="wish-author">${escapeHTML(w.name)}</span>
+                <span class="wish-date">${new Date(w.createdAt || w.createdAtMs).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              </div>
+              <div class="wish-text">${escapeHTML(w.message)}</div>
+              ${w.photo ? `<img class="wish-photo" src="${w.photo}" onclick="openLightbox(this.src)" />` : ''}
+            </div>
+          `).join('');
+        },
+        () => {
+          container.innerHTML = `<div style="font-size:12px; color:var(--wax-red); padding:12px;">Update Firestore Rules for 'wishes' to view the wall.</div>`;
+        }
+      );
+    }
+    listenPublicWall();
+
+    document.getElementById('wish-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('wish-name').value.trim();
+      const message = document.getElementById('wish-message').value.trim();
+      const visibility = document.querySelector('input[name="wish-visibility"]:checked').value;
+      const btn = document.getElementById('wish-submit-btn');
+      btn.disabled = true; btn.textContent = 'Sending...';
+      try {
+        await db.collection('wishes').add({
+          name,
+          message,
+          photo: currentCompressedPhoto || null,
+          visibility,
+          createdAt: new Date().toISOString(),
+          createdAtMs: Date.now()
+        });
+        e.target.reset(); currentCompressedPhoto = ''; previewBox.style.display = 'none';
+        if (visibility === 'private') showToast('Your private wish was sent to Ahmad & Sajda 🔒🤍');
+        else showToast('Your wish has been posted on the wall ✨');
+      } catch {
+        showToast('Could not send wish. Check Firestore Rules.');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Send Wish ✨';
+      }
+    });
+
+    /* ================= COUPLE'S CORNER (FIREBASE AUTH: elmansyy25@gmail.com) ================= */
+    let cachedWishes = [], activeTab = 'private';
+    let unsubAdminWishes = null;
+
+    function isCoupleLoggedIn() {
+      return auth.currentUser && auth.currentUser.email === CONFIG.coupleEmail;
+    }
+
+    function startAdminListener() {
+      if (unsubAdminWishes) unsubAdminWishes();
+      unsubAdminWishes = db.collection('wishes').onSnapshot((s) => {
+        cachedWishes = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        renderAdminTab();
+      });
+    }
+
+    auth.onAuthStateChanged((user) => {
+      if (user && user.email === CONFIG.coupleEmail) {
+        document.getElementById('admin-login-view').style.display = 'none';
+        document.getElementById('admin-dashboard-view').style.display = 'block';
+        startAdminListener();
+      } else {
+        document.getElementById('admin-login-view').style.display = 'block';
+        document.getElementById('admin-dashboard-view').style.display = 'none';
+        if (unsubAdminWishes) { unsubAdminWishes(); unsubAdminWishes = null; }
+      }
+    });
+
+    document.getElementById('open-admin-btn').addEventListener('click', () => openModal('admin-modal'));
+
+    function doCoupleLogin() {
+      const pwd = document.getElementById('admin-pin-input').value;
+      if (!pwd) return;
+      auth.signInWithEmailAndPassword(CONFIG.coupleEmail, pwd)
+        .then(() => {
+          document.getElementById('admin-pin-input').value = '';
+          showToast("Couple's Corner unlocked ✨");
+        })
+        .catch(() => showToast('Incorrect password'));
+    }
+
+    document.getElementById('admin-login-submit').addEventListener('click', doCoupleLogin);
+    document.getElementById('admin-pin-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doCoupleLogin();
+    });
+    document.getElementById('admin-logout-btn').addEventListener('click', () => auth.signOut());
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active'); activeTab = btn.dataset.tab; renderAdminTab();
+    }));
+
+    window.handleDeleteWish = async function(id) {
+      if (!confirm('Delete this wish?')) return;
+      await db.collection('wishes').doc(id).delete();
+    };
+
+    function renderAdminTab() {
+      if (!isCoupleLoggedIn()) return;
+      const listEl = document.getElementById('admin-content-list'), statsEl = document.getElementById('admin-stats');
+      const items = activeTab === 'private' ? cachedWishes.filter(w => w.visibility === 'private') : cachedWishes;
+      statsEl.textContent = `Messages shown: ${items.length}`;
+      listEl.innerHTML = items.length ? items.map(w => `
+        <div class="wish-item" style="padding:12px 14px;">
+          <div class="wish-header">
+            <div><span class="wish-author">${escapeHTML(w.name)}</span> ${w.visibility === 'private' ? `<span class="badge-private">🔒 Private</span>` : `<span class="badge-private" style="background:#F4EFE4;color:#8A7360;">🌍 Public</span>`}</div>
+            <button onclick="handleDeleteWish('${w.id}')" style="background:none;border:none;color:var(--wax-red);cursor:pointer;font-size:11px;font-weight:600;">Delete</button>
+          </div>
+          <div class="wish-text" style="font-size:12.5px;">${escapeHTML(w.message)}</div>
+          ${w.photo ? `<img class="wish-photo" src="${w.photo}" onclick="openLightbox(this.src)" />` : ''}
+        </div>
+      `).join('') : `<div style="font-size:12px; color:var(--text-muted);">No messages in this tab yet.</div>`;
+    }
+  </script>
+</body>
+</html>
